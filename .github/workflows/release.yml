@@ -56,8 +56,10 @@ jobs:
             const sha = (await github.rest.repos.getCommit({ ...repo, ref: 'main' })).data.sha;
             const has = (path) => github.rest.repos.getContent({ ...repo, path, ref: sha }).then(() => true, orNull);
             const missing = [];
-            for (const path of ['package.json', 'package-lock.json', 'src-tauri/tauri.conf.json'])
+            for (const path of ['package.json', 'src-tauri/tauri.conf.json'])
               if (!await has(path)) missing.push(`\`${path}\``);
+            if (!await has('src-tauri/icons/icon.ico') && !await has('src-tauri/app-icon.svg'))
+              missing.push('`src-tauri/app-icon.svg` (a square icon)');
             if (missing.length) {
               await say(`Nothing was released: there is no app to build on \`main\` yet. Missing: ${missing.join(', ')}.`);
               return;
@@ -86,7 +88,13 @@ jobs:
         with:
           node-version: 24
       - name: Install packages
-        run: npm ci
+        shell: bash
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      # A picture cannot be written as text, so the icon may also come from an SVG file.
+      - name: Make the icon
+        shell: bash
+        run: |
+          if [ ! -f src-tauri/icons/icon.ico ]; then npx --no-install tauri icon src-tauri/app-icon.svg --output src-tauri/icons; fi
       - name: Test the interface
         run: npm test --if-present
       # The Rust code of a Tauri app only compiles when the built interface is there.
@@ -98,7 +106,7 @@ jobs:
       - name: Build the installer
         shell: bash
         run: |
-          printf '{"version":"%s","bundle":{"active":true,"targets":["nsis"]}}' "$VERSION" > "$RUNNER_TEMP/release.json"
+          printf '{"version":"%s","bundle":{"active":true,"targets":["nsis"],"icon":["icons/icon.ico"]}}' "$VERSION" > "$RUNNER_TEMP/release.json"
           npx --no-install tauri build --config "$RUNNER_TEMP/release.json"
       - name: Collect the installer
         shell: bash
