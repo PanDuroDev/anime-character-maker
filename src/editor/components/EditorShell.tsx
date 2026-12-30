@@ -3,6 +3,7 @@ import { EditorViewport } from "./EditorViewport";
 import { InspectorPanel } from "./InspectorPanel";
 import { ScenePanel } from "./ScenePanel";
 import { ToolBar } from "./ToolBar";
+import { getEditorShortcutAction } from "../keyboard-shortcuts";
 import { useEditorStore } from "../state/editor-store";
 
 export function EditorShell() {
@@ -15,21 +16,19 @@ export function EditorShell() {
 
   useEffect(() => {
     function handleEditorShortcut(event: KeyboardEvent) {
-      const target = event.target;
-      const isEditingText =
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      const action = getEditorShortcutAction({
+        key: event.key,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        targetTagName: target?.tagName,
+        targetIsContentEditable: target?.isContentEditable,
+      });
 
-      if (isEditingText) return;
-
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "o") {
+      if (action === "open") {
         event.preventDefault();
         fileInputRef.current?.click();
-        return;
-      }
-
-      if (event.key === "Escape") {
+      } else if (action === "deselect") {
         setSelectedObjectId(null);
       }
     }
@@ -91,16 +90,18 @@ export function EditorShell() {
               <span className="breadcrumb-divider">/</span>
               <strong>{modelName ?? "Preview character"}</strong>
             </div>
-            <div className="viewport-mode">PERSPECTIVE <span>·</span> TOON</div>
+            <div className="viewport-mode">
+              PERSPECTIVE <span>·</span> {modelName ? "SOURCE MATERIALS" : "PREVIEW · TOON"}
+            </div>
           </div>
           <EditorViewport />
           <div className="viewport-footer">
             <div className="viewport-hint">
-              Left drag: orbit <span>·</span> Scroll: zoom <span>·</span> Right drag: pan <span>·</span> Click: select
+              Drag: orbit <span>·</span> Wheel: zoom <span>·</span> Right drag: pan <span>·</span> Click: select
             </div>
             <div className="viewport-status">
               <span className={importStatus === "error" ? "status-dot status-error" : "status-dot"} />
-              {importMessage ?? "Renderer ready"}
+              {importMessage ?? "Preview character ready"}
             </div>
           </div>
         </div>
