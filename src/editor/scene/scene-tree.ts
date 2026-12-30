@@ -86,7 +86,7 @@ export function buildSceneTree(root: Object3D): SceneNode[] {
     }
   }
 
-  visit(root, null, boneRoots.length > 0 ? 1 : 0);
+  visit(root, null, 0);
   return nodes;
 }
 

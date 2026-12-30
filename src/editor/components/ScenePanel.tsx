@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { getVisibleSceneNodes } from "../scene/scene-tree";
 import { useEditorStore } from "../state/editor-store";
 
@@ -43,7 +43,7 @@ export function ScenePanel() {
   }
 
   function handleTreeKeyDown(
-    event: React.KeyboardEvent<HTMLButtonElement>,
+    event: ReactKeyboardEvent<HTMLButtonElement>,
     nodeId: string,
   ): void {
     const index = visibleNodes.findIndex((node) => node.id === nodeId);
