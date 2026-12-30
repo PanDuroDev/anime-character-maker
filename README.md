@@ -100,6 +100,10 @@ Export comes early on purpose: a character that cannot leave the app is of no us
 
 Code is under the [MIT license](LICENSE). Bases, hair, clothes, and textures need a license that allows changing and redistributing them, with source and license noted beside each file. Preferred is work made for this project or CC0. Characters exported from other editors, taken from games, or copied from existing series do not belong here.
 
+## Releases
+
+The owner writes `/release 0.1.0` as a comment on the issue [Releases](https://github.com/PanDuroDev/anime-character-maker/issues/1), with the release notes below it. GitHub then tests, builds, and publishes the Windows installer, and answers there with the link or the error. The issue explains what the build expects.
+
 ## Taking part
 
 The project is at the idea stage, so the most useful help is an [issue](https://github.com/PanDuroDev/anime-character-maker/issues) that says what is missing, what will not work, or which step you would like to build.
