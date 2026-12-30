@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-app="src-tauri/target/release/anime-character-maker"
+app="src-tauri/target/debug/anime-character-maker"
 output_dir="artifacts/editor-screenshots"
 log_file="$output_dir/application.log"
 
