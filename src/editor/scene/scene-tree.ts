@@ -95,14 +95,20 @@ export function getVisibleSceneNodes(
   expandedNodeIds: ReadonlySet<string>,
 ): SceneNode[] {
   const visible: SceneNode[] = [];
-  const collapsedParents = new Set<string>();
+  const hiddenNodes = new Set<string>();
 
   for (const node of nodes) {
-    if (node.parentId && collapsedParents.has(node.parentId)) continue;
-    visible.push(node);
-    if (node.hasChildren && !expandedNodeIds.has(node.id)) {
-      collapsedParents.add(node.id);
+    if (
+      node.parentId &&
+      (hiddenNodes.has(node.parentId) ||
+        nodes.some((parent) => parent.id === node.parentId &&
+          parent.hasChildren && !expandedNodeIds.has(parent.id)))
+    ) {
+      hiddenNodes.add(node.id);
+      continue;
     }
+
+    visible.push(node);
   }
   return visible;
 }
