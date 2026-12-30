@@ -57,14 +57,16 @@ All of these are under the MIT or Apache 2.0 license.
 ## How it is put together
 
 ```text
-app/            window, panels, 3D view (TypeScript)
-  editor/       tools: select, move, sculpt, hair, paint
-  character/    the character as data: parts, sliders, layers
-  render/       toon shading, outlines, light
-core/           geometry, fitting, weights, files (Rust)
-src-tauri/      desktop shell (Rust)
-assets/         bases, hair, clothes, with the license of each
-docs/           guides and decisions
+src/
+  app/            application entry and composition
+  editor/
+    commands/     reversible operations and history
+    components/   editor shell, viewport, hierarchy, and inspector
+    project/      versioned project data
+    scene/        Three.js scene, import, camera, and selection
+    state/        shared editor state
+src-tauri/        Tauri desktop host
+docs/             architecture and contributor guides
 ```
 
 Two decisions carry the rest:
