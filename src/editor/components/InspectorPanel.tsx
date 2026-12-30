@@ -1,11 +1,17 @@
+import { useState } from "react";
 import { useEditorStore } from "../state/editor-store";
 
+type InspectorTab = "object" | "viewport";
+
 export function InspectorPanel() {
-  const selectedPart = useEditorStore((state) => state.selectedPart);
+  const [activeTab, setActiveTab] = useState<InspectorTab>("object");
+  const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
+  const sceneNodes = useEditorStore((state) => state.sceneNodes);
   const modelName = useEditorStore((state) => state.modelName);
   const importStatus = useEditorStore((state) => state.importStatus);
   const showGrid = useEditorStore((state) => state.showGrid);
   const toggleGrid = useEditorStore((state) => state.toggleGrid);
+  const selectedNode = sceneNodes.find((node) => node.id === selectedObjectId);
 
   return (
     <aside className="inspector-panel" aria-label="Inspector">
@@ -14,80 +20,151 @@ export function InspectorPanel() {
         <h1>Inspector</h1>
       </div>
 
-      <section className="inspector-section">
-        <div className="section-title-row">
-          <h2>Selection</h2>
-          <span className="section-index">01</span>
-        </div>
-        <div className="selection-card">
-          <div className="selection-icon" aria-hidden="true">◈</div>
-          <div className="selection-copy">
-            <strong>{selectedPart ?? (modelName ? "Character" : "Preview character")}</strong>
-            <span>{selectedPart ? "Mesh part" : "Scene object"}</span>
-          </div>
-          <span className="selection-indicator" />
-        </div>
-        <p className="inspector-note">
-          {selectedPart
-            ? "This part is selected in the 3D viewport."
-            : "Select a visible part of the character in the viewport."}
-        </p>
-      </section>
-
-      <section className="inspector-section">
-        <div className="section-title-row">
-          <h2>Character</h2>
-          <span className="section-index">02</span>
-        </div>
-        <div className="property-row">
-          <span>Name</span>
-          <strong>{modelName ?? "Preview character"}</strong>
-        </div>
-        <div className="property-row">
-          <span>Source</span>
-          <strong>{modelName ? "Imported model" : "Procedural preview"}</strong>
-        </div>
-        <div className="property-row">
-          <span>Import status</span>
-          <strong className={`value-status status-${importStatus}`}>
-            {importStatus === "ready" ? "Ready" : importStatus === "loading" ? "Loading" : importStatus === "error" ? "Error" : "Idle"}
-          </strong>
-        </div>
-      </section>
-
-      <section className="inspector-section">
-        <div className="section-title-row">
-          <h2>Viewport</h2>
-          <span className="section-index">03</span>
-        </div>
+      <div className="inspector-tabs" role="tablist" aria-label="Inspector sections">
         <button
-          className="setting-row"
+          className="inspector-tab"
           type="button"
-          role="switch"
-          aria-checked={showGrid}
-          onClick={toggleGrid}
+          role="tab"
+          id="inspector-object-tab"
+          aria-selected={activeTab === "object"}
+          aria-controls="inspector-object-panel"
+          onClick={() => setActiveTab("object")}
         >
-          <span>
-            <strong>Ground grid</strong>
-            <small>Perspective reference</small>
-          </span>
-          <span className={`switch ${showGrid ? "is-on" : ""}`} aria-hidden="true">
-            <span />
-          </span>
+          Object
         </button>
-        <div className="property-row">
-          <span>Shading</span>
-          <strong>Toon</strong>
+        <button
+          className="inspector-tab"
+          type="button"
+          role="tab"
+          id="inspector-viewport-tab"
+          aria-selected={activeTab === "viewport"}
+          aria-controls="inspector-viewport-panel"
+          onClick={() => setActiveTab("viewport")}
+        >
+          Viewport
+        </button>
+      </div>
+
+      {activeTab === "object" ? (
+        <div
+          className="inspector-content"
+          id="inspector-object-panel"
+          role="tabpanel"
+          aria-labelledby="inspector-object-tab"
+        >
+          <section className="inspector-section">
+            <div className="section-title-row">
+              <h2>Selection</h2>
+              <span className="section-index">01</span>
+            </div>
+            <div className="selection-card">
+              <div className="selection-icon" aria-hidden="true">
+                {selectedNode?.kind === "group" ? "▣" : "◇"}
+              </div>
+              <div className="selection-copy">
+                <strong>{selectedNode?.name ?? "Nothing selected"}</strong>
+                <span>{selectedNode ? selectedNode.kind + " object" : "Scene selection"}</span>
+              </div>
+              <span className="selection-indicator" />
+            </div>
+            <p className="inspector-note">
+              {selectedNode
+                ? "Selected in the scene hierarchy and 3D viewport."
+                : "Select an object from the scene list or directly in the 3D viewport."}
+            </p>
+          </section>
+
+          <section className="inspector-section">
+            <div className="section-title-row">
+              <h2>Character</h2>
+              <span className="section-index">02</span>
+            </div>
+            <div className="property-row">
+              <span>Name</span>
+              <strong>{modelName ?? "Preview character"}</strong>
+            </div>
+            <div className="property-row">
+              <span>Source</span>
+              <strong>{modelName ? "Imported model" : "Procedural preview"}</strong>
+            </div>
+            <div className="property-row">
+              <span>Import status</span>
+              <strong className={"value-status status-" + importStatus}>
+                {importStatus === "ready"
+                  ? "Ready"
+                  : importStatus === "loading"
+                    ? "Loading"
+                    : importStatus === "error"
+                      ? "Error"
+                      : "Idle"}
+              </strong>
+            </div>
+          </section>
         </div>
-        <div className="property-row">
-          <span>Camera</span>
-          <strong>Perspective</strong>
+      ) : (
+        <div
+          className="inspector-content"
+          id="inspector-viewport-panel"
+          role="tabpanel"
+          aria-labelledby="inspector-viewport-tab"
+        >
+          <section className="inspector-section">
+            <div className="section-title-row">
+              <h2>Display</h2>
+              <span className="section-index">01</span>
+            </div>
+            <button
+              className="setting-row"
+              type="button"
+              role="switch"
+              aria-checked={showGrid}
+              onClick={toggleGrid}
+            >
+              <span>
+                <strong>Ground grid</strong>
+                <small>Perspective reference</small>
+              </span>
+              <span className={"switch" + (showGrid ? " is-on" : "")} aria-hidden="true">
+                <span />
+              </span>
+            </button>
+            <div className="property-row">
+              <span>Shading</span>
+              <strong>Toon</strong>
+            </div>
+            <div className="property-row">
+              <span>Camera</span>
+              <strong>Perspective</strong>
+            </div>
+          </section>
+          <section className="inspector-section">
+            <div className="section-title-row">
+              <h2>Controls</h2>
+              <span className="section-index">02</span>
+            </div>
+            <div className="property-row">
+              <span>Orbit</span>
+              <strong>Left drag</strong>
+            </div>
+            <div className="property-row">
+              <span>Zoom</span>
+              <strong>Mouse wheel</strong>
+            </div>
+            <div className="property-row">
+              <span>Pan</span>
+              <strong>Right drag</strong>
+            </div>
+          </section>
         </div>
-      </section>
+      )}
 
       <div className="inspector-bottom">
         <span className="ready-indicator"><span /> EDITOR READY</span>
-        <p>Character controls will appear here as editing tools are added.</p>
+        <p>
+          {selectedNode
+            ? "Object transforms and geometry controls are being added in separate editor modules."
+            : "Choose a scene object to inspect it. Editing controls will appear as their tools are implemented."}
+        </p>
       </div>
     </aside>
   );

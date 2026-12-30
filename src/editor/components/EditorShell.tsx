@@ -1,6 +1,7 @@
-import { useRef, type ChangeEvent } from "react";
+import { useEffect, useRef, type ChangeEvent } from "react";
 import { EditorViewport } from "./EditorViewport";
 import { InspectorPanel } from "./InspectorPanel";
+import { ScenePanel } from "./ScenePanel";
 import { ToolBar } from "./ToolBar";
 import { useEditorStore } from "../state/editor-store";
 
@@ -10,6 +11,32 @@ export function EditorShell() {
   const importStatus = useEditorStore((state) => state.importStatus);
   const importMessage = useEditorStore((state) => state.importMessage);
   const queueImport = useEditorStore((state) => state.queueImport);
+  const setSelectedObjectId = useEditorStore((state) => state.setSelectedObjectId);
+
+  useEffect(() => {
+    function handleEditorShortcut(event: KeyboardEvent) {
+      const target = event.target;
+      const isEditingText =
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
+      if (isEditingText) return;
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "o") {
+        event.preventDefault();
+        fileInputRef.current?.click();
+        return;
+      }
+
+      if (event.key === "Escape") {
+        setSelectedObjectId(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleEditorShortcut);
+    return () => window.removeEventListener("keydown", handleEditorShortcut);
+  }, [setSelectedObjectId]);
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -30,17 +57,18 @@ export function EditorShell() {
 
         <div className="project-heading">
           <span className="project-name">{modelName ?? "Untitled Character"}</span>
-          <span className="project-state">LOCAL PROJECT</span>
+          <span className="project-state">LOCAL SESSION</span>
         </div>
 
         <div className="top-actions">
-          <span className="save-indicator"><span /> All changes local</span>
+          <span className="save-indicator"><span /> Offline workspace</span>
           <button
             className="button button-primary"
             onClick={() => fileInputRef.current?.click()}
             type="button"
+            title="Open a local VRM or GLB character (Ctrl+O)"
           >
-            Open character
+            Import character
           </button>
           <input
             ref={fileInputRef}
@@ -55,6 +83,7 @@ export function EditorShell() {
 
       <section className="workspace" aria-label="Character editor">
         <ToolBar />
+        <ScenePanel />
         <div className="viewport-column">
           <div className="viewport-toolbar">
             <div className="viewport-breadcrumb">
@@ -66,7 +95,9 @@ export function EditorShell() {
           </div>
           <EditorViewport />
           <div className="viewport-footer">
-            <div className="viewport-hint">Drag to orbit <span>·</span> Scroll to zoom <span>·</span> Right-drag to pan</div>
+            <div className="viewport-hint">
+              Left drag: orbit <span>·</span> Scroll: zoom <span>·</span> Right drag: pan <span>·</span> Click: select
+            </div>
             <div className="viewport-status">
               <span className={importStatus === "error" ? "status-dot status-error" : "status-dot"} />
               {importMessage ?? "Renderer ready"}
@@ -78,7 +109,7 @@ export function EditorShell() {
 
       <footer className="app-footer">
         <span>ANIME CHARACTER MAKER <span className="footer-version">0.1.0 · FOUNDATION</span></span>
-        <span>VRM 1.0 <span className="footer-separator">/</span> glTF 2.0</span>
+        <span>VRM 1.0 <span className="footer-separator">/</span> glTF 2.0 <span className="footer-separator">/</span> Ctrl+O: Import <span className="footer-separator">·</span> Esc: Deselect</span>
       </footer>
     </main>
   );

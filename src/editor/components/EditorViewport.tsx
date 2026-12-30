@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import {
   AmbientLight,
   Box3,
+  BoxHelper,
   Color,
   DirectionalLight,
   GridHelper,
@@ -19,6 +20,7 @@ import {
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, type VRM } from "@pixiv/three-vrm";
+import { buildSceneTree } from "../scene/scene-tree";
 import { createPreviewCharacter } from "../scene/create-preview-character";
 import { useEditorStore } from "../state/editor-store";
 
@@ -28,6 +30,7 @@ interface SceneRuntime {
   renderer: WebGLRenderer;
   controls: OrbitControls;
   grid: GridHelper;
+  selectionHelper: BoxHelper;
   currentModel: Group;
   vrm: VRM | null;
   resetCamera: () => void;
@@ -60,10 +63,12 @@ export function EditorViewport() {
   const runtimeRef = useRef<SceneRuntime | null>(null);
   const pendingImport = useEditorStore((state) => state.pendingImport);
   const showGrid = useEditorStore((state) => state.showGrid);
+  const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
   const consumePendingImport = useEditorStore((state) => state.consumePendingImport);
   const setImportState = useEditorStore((state) => state.setImportState);
   const setModelName = useEditorStore((state) => state.setModelName);
-  const setSelectedPart = useEditorStore((state) => state.setSelectedPart);
+  const setSelectedObjectId = useEditorStore((state) => state.setSelectedObjectId);
+  const setSceneNodes = useEditorStore((state) => state.setSceneNodes);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -121,6 +126,10 @@ export function EditorViewport() {
     scene.add(currentModel);
     fitCameraToModel(currentModel, camera, controls);
 
+    const selectionHelper = new BoxHelper(currentModel, 0x9a9df2);
+    selectionHelper.visible = false;
+    scene.add(selectionHelper);
+
     const resetCamera = () => {
       const activeModel = runtimeRef.current?.currentModel ?? currentModel;
       fitCameraToModel(activeModel, camera, controls);
@@ -135,10 +144,10 @@ export function EditorViewport() {
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const activeModel = runtimeRef.current?.currentModel ?? currentModel;
-      const intersections = raycaster.intersectObject(activeModel, true);
-      const partName = intersections.find((hit) => hit.object.userData.part)
-        ?.object.userData.part;
-      setSelectedPart(typeof partName === "string" ? partName : null);
+      const selected = raycaster
+        .intersectObject(activeModel, true)
+        .find((hit) => hit.object instanceof Mesh)?.object;
+      setSelectedObjectId(selected?.uuid ?? null);
     };
     renderer.domElement.addEventListener("click", handlePointer);
 
@@ -158,11 +167,14 @@ export function EditorViewport() {
       renderer,
       controls,
       grid,
+      selectionHelper,
       currentModel,
       vrm: null,
       resetCamera,
     };
     runtimeRef.current = runtime;
+    setSceneNodes(buildSceneTree(currentModel));
+    setSelectedObjectId(null);
 
     let previousTime = 0;
     renderer.setAnimationLoop((time) => {
@@ -170,6 +182,7 @@ export function EditorViewport() {
       previousTime = time;
       runtime.vrm?.update(delta);
       controls.update();
+      if (selectionHelper.visible) selectionHelper.update();
       renderer.render(scene, camera);
     });
 
@@ -179,6 +192,8 @@ export function EditorViewport() {
       resizeObserver.disconnect();
       controls.dispose();
       renderer.dispose();
+      selectionHelper.geometry.dispose();
+      selectionHelper.material.dispose();
       scene.traverse((object) => {
         if (object instanceof Mesh) {
           object.geometry.dispose();
@@ -189,11 +204,31 @@ export function EditorViewport() {
       mount.removeChild(renderer.domElement);
       runtimeRef.current = null;
     };
-  }, [setSelectedPart]);
+  }, [setSceneNodes, setSelectedObjectId]);
 
   useEffect(() => {
     if (runtimeRef.current) runtimeRef.current.grid.visible = showGrid;
   }, [showGrid]);
+
+  useEffect(() => {
+    const runtime = runtimeRef.current;
+    if (!runtime) return;
+
+    if (!selectedObjectId) {
+      runtime.selectionHelper.visible = false;
+      return;
+    }
+
+    const selectedObject = runtime.currentModel.getObjectByProperty("uuid", selectedObjectId);
+    if (!selectedObject) {
+      runtime.selectionHelper.visible = false;
+      return;
+    }
+
+    runtime.selectionHelper.setFromObject(selectedObject);
+    runtime.selectionHelper.visible = true;
+    runtime.selectionHelper.update();
+  }, [selectedObjectId]);
 
   useEffect(() => {
     if (!pendingImport) return;
@@ -244,20 +279,30 @@ export function EditorViewport() {
         activeRuntime.scene.add(importedModel);
         activeRuntime.currentModel = importedModel;
         activeRuntime.vrm = importedVrm;
+        activeRuntime.selectionHelper.setFromObject(importedModel);
+        activeRuntime.selectionHelper.visible = false;
         fitCameraToModel(importedModel, activeRuntime.camera, activeRuntime.controls);
 
-        setSelectedPart(null);
+        setSelectedObjectId(null);
+        setSceneNodes(buildSceneTree(importedModel));
         setModelName(file.name.replace(/\.(vrm|glb)$/i, ""));
-        setImportState("ready", `Loaded ${file.name}`);
+        setImportState("ready", "Loaded " + file.name);
       },
       undefined,
       (error: unknown) => {
         URL.revokeObjectURL(objectUrl);
         const message = error instanceof Error ? error.message : "Unknown loading error";
-        setImportState("error", `Could not open this character: ${message}`);
+        setImportState("error", "Could not open this character: " + message);
       },
     );
-  }, [pendingImport, consumePendingImport, setImportState, setModelName, setSelectedPart]);
+  }, [
+    pendingImport,
+    consumePendingImport,
+    setImportState,
+    setModelName,
+    setSelectedObjectId,
+    setSceneNodes,
+  ]);
 
   return (
     <div className="viewport-stage">
