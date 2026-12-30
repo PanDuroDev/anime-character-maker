@@ -2,13 +2,16 @@ import { create } from "zustand";
 
 export type EditorTool = "select" | "move" | "rotate" | "scale";
 export type ImportStatus = "idle" | "loading" | "ready" | "error";
-export type SceneNodeKind = "group" | "mesh" | "object";
+export type SceneNodeKind = "group" | "mesh" | "object" | "bones" | "bone";
 
 export interface SceneNode {
   id: string;
   name: string;
   kind: SceneNodeKind;
+  parentId: string | null;
   depth: number;
+  hasChildren: boolean;
+  defaultExpanded: boolean;
 }
 
 interface EditorState {
