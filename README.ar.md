@@ -63,11 +63,11 @@
 ```text
 src/
   app/            application entry and composition
+  character/      versioned character document, mesh data, validation, and scene builder
   editor/
     commands/     reversible operations and history
     components/   editor shell, viewport, hierarchy, and inspector
-    project/      versioned project data
-    scene/        Three.js scene, import, camera, and selection
+    scene/        camera, selection, import safety, and scene hierarchy
     state/        shared editor state
 src-tauri/        Tauri desktop host
 docs/             architecture and contributor guides

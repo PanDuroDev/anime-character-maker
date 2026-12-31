@@ -3,6 +3,7 @@ set -euo pipefail
 
 app="src-tauri/target/debug/anime-character-maker"
 output_dir="artifacts/editor-screenshots"
+fixture="artifacts/vrm-smoke-fixture/AdultRig-230-bones.vrm"
 log_file="$output_dir/application.log"
 
 mkdir -p "$output_dir"
@@ -11,6 +12,13 @@ if [[ ! -x "$app" ]]; then
   echo "Tauri executable was not found at $app" >&2
   exit 1
 fi
+if [[ ! -s "$fixture" ]]; then
+  echo "The generated 230-joint VRM fixture was not found at $fixture" >&2
+  exit 1
+fi
+
+fixture="$(realpath "$fixture")"
+cp "$fixture" "$output_dir/AdultRig-230-bones.vrm"
 
 export GDK_BACKEND=x11
 export LIBGL_ALWAYS_SOFTWARE=1
@@ -82,3 +90,27 @@ capture_window() {
 
 capture_window 1440 900 editor-1440x900.png
 capture_window 900 600 editor-900x600.png
+
+# Focus the X11 window directly; Xvfb does not provide an EWMH window manager.
+xdotool windowfocus --sync "$window_id"
+xdotool key --clearmodifiers ctrl+o
+sleep 2
+import -window root -silent "$output_dir/debug-file-picker-open.png"
+
+echo "Visible windows after Ctrl+O:"
+while IFS= read -r visible_id; do
+  printf '  %s %s\n' "$visible_id" "$(xdotool getwindowname "$visible_id" 2>/dev/null || true)"
+done < <(xdotool search --onlyvisible --name '.*' 2>/dev/null || true)
+
+# GTK's Ctrl+L location entry accepts an absolute file path.
+xdotool key --clearmodifiers ctrl+l
+sleep 1
+xdotool type --clearmodifiers --delay 2 "$fixture"
+xdotool key --clearmodifiers Return
+sleep 2
+xdotool key --clearmodifiers Return
+sleep 10
+
+# Preserve the full desktop for diagnosis and capture the application window itself.
+import -window root -silent "$output_dir/debug-file-picker-after.png"
+capture_window 1440 900 editor-vrm-230-bones-1440x900.png

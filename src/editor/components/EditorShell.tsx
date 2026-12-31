@@ -8,11 +8,16 @@ import { useEditorStore } from "../state/editor-store";
 
 export function EditorShell() {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const modelName = useEditorStore((state) => state.modelName);
+  const characterName = useEditorStore((state) => state.characterDocument.name);
+  const hasImportedAsset = useEditorStore((state) => state.characterDocument.assets.length > 0);
+  const historyCanUndo = useEditorStore((state) => state.historyCanUndo);
+  const historyCanRedo = useEditorStore((state) => state.historyCanRedo);
   const importStatus = useEditorStore((state) => state.importStatus);
   const importMessage = useEditorStore((state) => state.importMessage);
   const queueImport = useEditorStore((state) => state.queueImport);
   const setSelectedObjectId = useEditorStore((state) => state.setSelectedObjectId);
+  const undoCharacterChange = useEditorStore((state) => state.undoCharacterChange);
+  const redoCharacterChange = useEditorStore((state) => state.redoCharacterChange);
 
   useEffect(() => {
     function handleEditorShortcut(event: KeyboardEvent) {
@@ -21,21 +26,29 @@ export function EditorShell() {
         key: event.key,
         ctrlKey: event.ctrlKey,
         metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
         targetTagName: target?.tagName,
         targetIsContentEditable: target?.isContentEditable,
       });
 
+      if (!action) return;
       if (action === "open") {
         event.preventDefault();
         fileInputRef.current?.click();
       } else if (action === "deselect") {
         setSelectedObjectId(null);
+      } else if (action === "undo") {
+        event.preventDefault();
+        undoCharacterChange();
+      } else if (action === "redo") {
+        event.preventDefault();
+        redoCharacterChange();
       }
     }
 
     window.addEventListener("keydown", handleEditorShortcut);
     return () => window.removeEventListener("keydown", handleEditorShortcut);
-  }, [setSelectedObjectId]);
+  }, [setSelectedObjectId, undoCharacterChange, redoCharacterChange]);
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -55,11 +68,31 @@ export function EditorShell() {
         </div>
 
         <div className="project-heading">
-          <span className="project-name">{modelName ?? "Untitled Character"}</span>
-          <span className="project-state">LOCAL SESSION</span>
+          <span className="project-name">{characterName}</span>
+          <span className="project-state">CHARACTER DOCUMENT</span>
         </div>
 
         <div className="top-actions">
+          <button
+            className="history-button"
+            type="button"
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo"
+            disabled={!historyCanUndo}
+            onClick={undoCharacterChange}
+          >
+            ↶
+          </button>
+          <button
+            className="history-button"
+            type="button"
+            title="Redo (Ctrl+Y)"
+            aria-label="Redo"
+            disabled={!historyCanRedo}
+            onClick={redoCharacterChange}
+          >
+            ↷
+          </button>
           <span className="save-indicator"><span /> Offline workspace</span>
           <button
             className="button button-primary"
@@ -88,10 +121,10 @@ export function EditorShell() {
             <div className="viewport-breadcrumb">
               <span>SCENE</span>
               <span className="breadcrumb-divider">/</span>
-              <strong>{modelName ?? "Preview character"}</strong>
+              <strong>{characterName}</strong>
             </div>
             <div className="viewport-mode">
-              PERSPECTIVE <span>·</span> {modelName ? "SOURCE MATERIALS" : "PREVIEW · TOON"}
+              PERSPECTIVE <span>·</span> {hasImportedAsset ? "SOURCE MATERIALS" : "PREVIEW · TOON"}
             </div>
           </div>
           <EditorViewport />
@@ -110,7 +143,7 @@ export function EditorShell() {
 
       <footer className="app-footer">
         <span>ANIME CHARACTER MAKER <span className="footer-version">0.1.0 · FOUNDATION</span></span>
-        <span>VRM 1.0 <span className="footer-separator">/</span> glTF 2.0 <span className="footer-separator">/</span> Ctrl+O: Import <span className="footer-separator">·</span> Esc: Deselect</span>
+        <span>VRM 1.0 <span className="footer-separator">/</span> glTF 2.0 <span className="footer-separator">/</span> Ctrl+O: Import <span className="footer-separator">·</span> Ctrl+Z/Y: Undo/Redo <span className="footer-separator">·</span> Esc: Deselect</span>
       </footer>
     </main>
   );
