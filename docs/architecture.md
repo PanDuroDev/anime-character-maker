@@ -79,7 +79,7 @@ IDs are allocated when a part or asset is created and are retained when unrelate
 
 All character changes run through `CharacterDocumentCommand` and the existing `CommandHistory`. The command stores before/after snapshots, so undo and redo restore document data rather than trying to reverse-edit Three.js objects. Ctrl+Z and Ctrl+Y (also Ctrl+Shift+Z) use this same history.
 
-`buildCharacterScene` is the only document-to-Three.js adapter. It creates groups, buffer geometries, material groups, and imported-part containers. Rebuilding disposes generated scene resources while retaining imported assets referenced by history. VRM and GLB meshes remain imported parts; their geometry is not converted into editable document meshes yet.
+`buildCharacterScene` is the only document-to-Three.js adapter. It creates groups, buffer geometries, material groups, and imported-part containers. It compares stable part IDs and canonical mesh/material signatures, reusing unchanged objects and replacing only the affected procedural meshes. Removed generated meshes are disposed, while imported assets stay in the runtime registry so history can restore them. VRM and GLB meshes remain imported parts; their geometry is not converted into editable document meshes yet.
 
 The document reserves empty extension arrays for skeletons, weights, hair strands, garments, and paint layers. These are names only; their data models and tools belong to later tasks.
 

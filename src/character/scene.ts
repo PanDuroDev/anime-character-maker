@@ -75,10 +75,21 @@ function getMeshRenderSignature(
   const data = document.meshes.find((mesh) => mesh.id === part.meshId);
   if (!data) throw new Error("Missing mesh data for part " + part.id + ".");
   const usedMaterialIds = [...new Set(data.faces.map((face) => face.materialId))].sort();
-  const materials = usedMaterialIds.map((id) =>
-    document.materials.find((material) => material.id === id),
-  );
-  return JSON.stringify({ data, materials });
+  const materials = usedMaterialIds.map((id) => {
+    const material = document.materials.find((entry) => entry.id === id);
+    if (!material) throw new Error("Missing material " + id + ".");
+    return [material.id, material.name, material.color, material.shading];
+  });
+  return JSON.stringify([
+    data.id,
+    data.partId,
+    data.points,
+    data.edges,
+    data.faces.map((face) => [face.vertices, face.materialId]),
+    data.uvs,
+    data.normals,
+    materials,
+  ]);
 }
 
 function createMeshObject(
