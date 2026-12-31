@@ -4,7 +4,7 @@
 
 A free, open-source desktop app for making 3D anime characters: from an empty scene or from a ready base, with control over every part, until the character is ready for a game engine.
 
-> **Status: idea.** There is no app to download yet. This page describes what will be built, with which languages, and in which order. The name is a working title.
+> **Status: early development.** The first desktop editor foundation is under construction; there is no public release yet. The name is a working title.
 
 ## Why
 
@@ -57,14 +57,16 @@ All of these are under the MIT or Apache 2.0 license.
 ## How it is put together
 
 ```text
-app/            window, panels, 3D view (TypeScript)
-  editor/       tools: select, move, sculpt, hair, paint
-  character/    the character as data: parts, sliders, layers
-  render/       toon shading, outlines, light
-core/           geometry, fitting, weights, files (Rust)
-src-tauri/      desktop shell (Rust)
-assets/         bases, hair, clothes, with the license of each
-docs/           guides and decisions
+src/
+  app/            application entry and composition
+  editor/
+    commands/     reversible operations and history
+    components/   editor shell, viewport, hierarchy, and inspector
+    project/      versioned project data
+    scene/        Three.js scene, import, camera, and selection
+    state/        shared editor state
+src-tauri/        Tauri desktop host
+docs/             architecture and contributor guides
 ```
 
 Two decisions carry the rest:
@@ -106,4 +108,4 @@ The owner writes `/release 0.1.0` as a comment on the issue [Releases](https://g
 
 ## Taking part
 
-The project is at the idea stage, so the most useful help is an [issue](https://github.com/PanDuroDev/anime-character-maker/issues) that says what is missing, what will not work, or which step you would like to build.
+The project is in early development, so the most useful help is an [issue](https://github.com/PanDuroDev/anime-character-maker/issues) that says what is missing, what will not work, or which step you would like to build.

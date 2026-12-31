@@ -6,7 +6,7 @@
 
 تطبيق كمبيوتر مجاني ومفتوح المصدر لصنع شخصيات أنمي ثلاثية الأبعاد. تبدأ من مشهد فاضي أو من شخصية جاهزة، وتتحكم في كل جزء، إلى أن تصير الشخصية جاهزة لمحرك الألعاب.
 
-> **الحالة: فكرة.** ما فيه تطبيق للتحميل للحين. هذي الصفحة تشرح وش بينبني، وبأي لغات، وبأي ترتيب. والاسم مؤقت.
+> **الحالة: تطوير مبكر.** بدأ بناء أساس محرر الكمبيوتر، لكن ما فيه إصدار عام للتحميل حتى الآن. الاسم مؤقت.
 
 ## ليش هذا المشروع
 
@@ -61,14 +61,16 @@
 </div>
 
 ```text
-app/            window, panels, 3D view (TypeScript)
-  editor/       tools: select, move, sculpt, hair, paint
-  character/    the character as data: parts, sliders, layers
-  render/       toon shading, outlines, light
-core/           geometry, fitting, weights, files (Rust)
-src-tauri/      desktop shell (Rust)
-assets/         bases, hair, clothes, with the license of each
-docs/           guides and decisions
+src/
+  app/            application entry and composition
+  editor/
+    commands/     reversible operations and history
+    components/   editor shell, viewport, hierarchy, and inspector
+    project/      versioned project data
+    scene/        Three.js scene, import, camera, and selection
+    state/        shared editor state
+src-tauri/        Tauri desktop host
+docs/             architecture and contributor guides
 ```
 
 <div dir="rtl">
@@ -112,6 +114,6 @@ docs/           guides and decisions
 
 ## المشاركة
 
-المشروع في مرحلة الفكرة، فأكثر شيء يفيد [ملاحظة](https://github.com/PanDuroDev/anime-character-maker/issues) تقول وش ناقص، أو وش ما بيضبط، أو أي مرحلة تحب تبنيها.
+المشروع في مرحلة تطوير مبكرة، فأكثر شيء يفيد [ملاحظة](https://github.com/PanDuroDev/anime-character-maker/issues) تقول وش ناقص، أو وش ما بيضبط، أو أي مرحلة تحب تبنيها.
 
 </div>
