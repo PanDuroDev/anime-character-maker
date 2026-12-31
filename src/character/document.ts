@@ -285,11 +285,12 @@ export function validateCharacterDocument(input: unknown): CharacterDocument {
     const part = partById.get(item.partId);
     assert(part?.kind === "mesh" && part.meshId === item.id, "mesh is not referenced by its part.");
     meshPartIds.add(item.partId);
-    assert(Array.isArray(item.points) && item.points.length >= 3, "mesh points must contain at least three vertices.");
-    assert(item.points.every((point) => isFiniteTuple(point, 3)), "mesh points must be finite 3D coordinates.");
-    assert(Array.isArray(item.uvs) && item.uvs.length === item.points.length, "mesh UV count must match its point count.");
+    const points = item.points;
+    assert(Array.isArray(points) && points.length >= 3, "mesh points must contain at least three vertices.");
+    assert(points.every((point) => isFiniteTuple(point, 3)), "mesh points must be finite 3D coordinates.");
+    assert(Array.isArray(item.uvs) && item.uvs.length === points.length, "mesh UV count must match its point count.");
     assert(item.uvs.every((uv) => isFiniteTuple(uv, 2)), "mesh UVs must be finite 2D coordinates.");
-    assert(Array.isArray(item.normals) && item.normals.length === item.points.length, "mesh normal count must match its point count.");
+    assert(Array.isArray(item.normals) && item.normals.length === points.length, "mesh normal count must match its point count.");
     assert(
       item.normals.every((normal) => isFiniteTuple(normal, 3) && Math.hypot(...normal) > 1e-8),
       "mesh normals must be finite non-zero 3D vectors.",
@@ -300,7 +301,7 @@ export function validateCharacterDocument(input: unknown): CharacterDocument {
       assert(
         Array.isArray(edge) &&
           edge.length === 2 &&
-          edge.every((index) => Number.isInteger(index) && index >= 0 && index < item.points.length) &&
+          edge.every((index) => Number.isInteger(index) && index >= 0 && index < points.length) &&
           edge[0] !== edge[1],
         "mesh contains an invalid edge.",
       );
@@ -328,10 +329,10 @@ export function validateCharacterDocument(input: unknown): CharacterDocument {
         assert(edgeKeys.has(first + ":" + second), "mesh face references a missing edge.");
       }
 
-      const points = item.points as Vector3Tuple[];
-      const origin = points[a]!;
-      const firstVector = points[b]!.map((component, axis) => component - origin[axis]!) as Vector3Tuple;
-      const secondVector = points[c]!.map((component, axis) => component - origin[axis]!) as Vector3Tuple;
+      const pointData = points as Vector3Tuple[];
+      const origin = pointData[a]!;
+      const firstVector = pointData[b]!.map((component, axis) => component - origin[axis]!) as Vector3Tuple;
+      const secondVector = pointData[c]!.map((component, axis) => component - origin[axis]!) as Vector3Tuple;
       const cross = [
         firstVector[1] * secondVector[2] - firstVector[2] * secondVector[1],
         firstVector[2] * secondVector[0] - firstVector[0] * secondVector[2],
