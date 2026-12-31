@@ -5,13 +5,16 @@ type InspectorTab = "object" | "viewport";
 
 export function InspectorPanel() {
   const [activeTab, setActiveTab] = useState<InspectorTab>("object");
+  const characterDocument = useEditorStore((state) => state.characterDocument);
   const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
   const sceneNodes = useEditorStore((state) => state.sceneNodes);
-  const modelName = useEditorStore((state) => state.modelName);
   const importStatus = useEditorStore((state) => state.importStatus);
   const showGrid = useEditorStore((state) => state.showGrid);
   const toggleGrid = useEditorStore((state) => state.toggleGrid);
   const selectedNode = sceneNodes.find((node) => node.id === selectedObjectId);
+  const sourceLabel = characterDocument.assets.length > 0
+    ? characterDocument.assets[0]!.format.toUpperCase() + " imported part"
+    : "Procedural document";
 
   return (
     <aside className="inspector-panel" aria-label="Inspector">
@@ -81,11 +84,11 @@ export function InspectorPanel() {
             </div>
             <div className="property-row">
               <span>Name</span>
-              <strong>{modelName ?? "Preview character"}</strong>
+              <strong>{characterDocument.name}</strong>
             </div>
             <div className="property-row">
               <span>Source</span>
-              <strong>{modelName ? "Imported model" : "Procedural preview"}</strong>
+              <strong>{sourceLabel}</strong>
             </div>
             <div className="property-row">
               <span>Import status</span>
@@ -130,7 +133,7 @@ export function InspectorPanel() {
             </button>
             <div className="property-row">
               <span>Shading</span>
-              <strong>Toon</strong>
+              <strong>{characterDocument.assets.length > 0 ? "Source" : "Toon"}</strong>
             </div>
             <div className="property-row">
               <span>Camera</span>
@@ -162,8 +165,8 @@ export function InspectorPanel() {
         <span className="ready-indicator"><span /> EDITOR READY</span>
         <p>
           {selectedNode
-            ? "Object transforms and geometry controls are being added in separate editor modules."
-            : "Choose a scene object to inspect it. Editing controls will appear as their tools are implemented."}
+            ? "Character data is stored independently from the viewport. Editing tools are added as separate commands."
+            : "Choose a scene object to inspect it. The document remains the source of the displayed character."}
         </p>
       </div>
     </aside>

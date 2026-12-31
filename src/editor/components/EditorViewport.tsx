@@ -23,11 +23,21 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { buildSceneTree } from "../scene/scene-tree";
-import { createPreviewCharacter } from "../scene/create-preview-character";
 import { calculateCameraFit } from "../scene/camera-fit";
 import { isPointerClick } from "../scene/pointer-selection";
 import { createOfflineResourcePolicy } from "../scene/offline-resource-policy";
+import {
+  createCharacterId,
+  createImportedCharacterDocument,
+  serializeCharacterDocument,
+} from "../../character/document";
+import { buildCharacterScene, disposeCharacterScene } from "../../character/scene";
 import { useEditorStore } from "../state/editor-store";
+
+interface ImportedAssetRuntime {
+  object: Group;
+  vrm: VRM | null;
+}
 
 interface SceneRuntime {
   scene: Scene;
@@ -37,8 +47,9 @@ interface SceneRuntime {
   grid: GridHelper;
   selectionHelper: BoxHelper;
   currentModel: Group;
-  currentModelIsImported: boolean;
   vrm: VRM | null;
+  importedAssets: Map<string, ImportedAssetRuntime>;
+  documentSignature: string;
   resetCamera: () => void;
 }
 
@@ -68,11 +79,12 @@ export function EditorViewport() {
   const mountRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<SceneRuntime | null>(null);
   const pendingImport = useEditorStore((state) => state.pendingImport);
+  const characterDocument = useEditorStore((state) => state.characterDocument);
   const showGrid = useEditorStore((state) => state.showGrid);
   const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
   const consumePendingImport = useEditorStore((state) => state.consumePendingImport);
+  const commitCharacterDocument = useEditorStore((state) => state.commitCharacterDocument);
   const setImportState = useEditorStore((state) => state.setImportState);
-  const setModelName = useEditorStore((state) => state.setModelName);
   const setSelectedObjectId = useEditorStore((state) => state.setSelectedObjectId);
   const setSceneNodes = useEditorStore((state) => state.setSceneNodes);
 
@@ -80,6 +92,7 @@ export function EditorViewport() {
     const mount = mountRef.current;
     if (!mount) return;
 
+    const initialDocument = useEditorStore.getState().characterDocument;
     const scene = new Scene();
     scene.background = new Color("#151821");
 
@@ -126,7 +139,8 @@ export function EditorViewport() {
     grid.material.opacity = 0.48;
     scene.add(grid);
 
-    const currentModel = createPreviewCharacter();
+    const importedAssets = new Map<string, ImportedAssetRuntime>();
+    const currentModel = buildCharacterScene(initialDocument);
     scene.add(currentModel);
     fitCameraToModel(currentModel, camera, controls);
 
@@ -209,8 +223,9 @@ export function EditorViewport() {
       grid,
       selectionHelper,
       currentModel,
-      currentModelIsImported: false,
       vrm: null,
+      importedAssets,
+      documentSignature: serializeCharacterDocument(initialDocument),
       resetCamera,
     };
     runtimeRef.current = runtime;
@@ -237,15 +252,46 @@ export function EditorViewport() {
       renderer.dispose();
       selectionHelper.geometry.dispose();
       selectionHelper.material.dispose();
-      if (runtime.currentModelIsImported) {
-        VRMUtils.deepDispose(runtime.currentModel);
-      } else {
-        disposePreviewModel(runtime.currentModel);
+      disposeCharacterScene(runtime.currentModel);
+      for (const asset of runtime.importedAssets.values()) {
+        VRMUtils.deepDispose(asset.object);
       }
       mount.removeChild(renderer.domElement);
       runtimeRef.current = null;
     };
   }, [setSceneNodes, setSelectedObjectId]);
+
+  useEffect(() => {
+    const runtime = runtimeRef.current;
+    if (!runtime) return;
+
+    const signature = serializeCharacterDocument(characterDocument);
+    if (signature === runtime.documentSignature) return;
+
+    const nextModel = buildCharacterScene(
+      characterDocument,
+      (assetId) => runtime.importedAssets.get(assetId)?.object ?? null,
+    );
+    const importedPart = characterDocument.parts.find(
+      (part) => part.kind === "imported",
+    );
+    const nextVrm =
+      importedPart?.kind === "imported"
+        ? runtime.importedAssets.get(importedPart.assetId)?.vrm ?? null
+        : null;
+
+    runtime.scene.remove(runtime.currentModel);
+    disposeCharacterScene(runtime.currentModel);
+    runtime.scene.add(nextModel);
+    runtime.currentModel = nextModel;
+    runtime.vrm = nextVrm;
+    runtime.documentSignature = signature;
+    runtime.selectionHelper.setFromObject(nextModel);
+    runtime.selectionHelper.visible = false;
+    fitCameraToModel(nextModel, runtime.camera, runtime.controls);
+    setSelectedObjectId(null);
+    setSceneNodes(buildSceneTree(nextModel));
+  }, [characterDocument, setSceneNodes, setSelectedObjectId]);
 
   useEffect(() => {
     if (runtimeRef.current) runtimeRef.current.grid.visible = showGrid;
@@ -333,19 +379,25 @@ export function EditorViewport() {
           }
         });
 
-        activeRuntime.scene.remove(activeRuntime.currentModel);
-        disposeCurrentModel(activeRuntime);
-        activeRuntime.scene.add(importedModel);
-        activeRuntime.currentModel = importedModel;
-        activeRuntime.currentModelIsImported = true;
-        activeRuntime.vrm = importedVrm;
-        activeRuntime.selectionHelper.setFromObject(importedModel);
-        activeRuntime.selectionHelper.visible = false;
-        fitCameraToModel(importedModel, activeRuntime.camera, activeRuntime.controls);
+        const format = extension === "vrm" ? "vrm" : "glb";
+        const importedDocument = createImportedCharacterDocument({
+          fileName: file.name,
+          format,
+          byteLength: file.size,
+          createId: createCharacterId,
+        });
+        const importedPart = importedDocument.parts[0];
+        if (importedPart?.kind !== "imported") {
+          VRMUtils.deepDispose(importedModel);
+          setImportState("error", "Could not create an imported character part.");
+          return;
+        }
 
-        setSelectedObjectId(null);
-        setSceneNodes(buildSceneTree(importedModel));
-        setModelName(file.name.replace(/\.(vrm|glb)$/i, ""));
+        activeRuntime.importedAssets.set(importedPart.assetId, {
+          object: importedModel,
+          vrm: importedVrm,
+        });
+        commitCharacterDocument(importedDocument, "Import character");
         setImportState(
           "ready",
           resourcePolicy.blockedImageCount > 0
@@ -368,10 +420,8 @@ export function EditorViewport() {
   }, [
     pendingImport,
     consumePendingImport,
+    commitCharacterDocument,
     setImportState,
-    setModelName,
-    setSelectedObjectId,
-    setSceneNodes,
   ]);
 
   return (
@@ -389,21 +439,4 @@ export function EditorViewport() {
       <div className="viewport-corner-label">PERSPECTIVE VIEW</div>
     </div>
   );
-}
-
-function disposeCurrentModel(runtime: SceneRuntime): void {
-  if (runtime.currentModelIsImported) {
-    VRMUtils.deepDispose(runtime.currentModel);
-  } else {
-    disposePreviewModel(runtime.currentModel);
-  }
-}
-
-function disposePreviewModel(model: Group): void {
-  model.traverse((object) => {
-    if (!(object instanceof Mesh)) return;
-    object.geometry.dispose();
-    const materials = Array.isArray(object.material) ? object.material : [object.material];
-    materials.forEach((material) => material.dispose());
-  });
 }

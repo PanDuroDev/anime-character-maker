@@ -1,9 +1,10 @@
-export type EditorShortcutAction = "open" | "deselect";
+export type EditorShortcutAction = "open" | "deselect" | "undo" | "redo";
 
 export interface EditorShortcutInput {
   key: string;
   ctrlKey: boolean;
   metaKey: boolean;
+  shiftKey?: boolean;
   targetTagName?: string;
   targetIsContentEditable?: boolean;
 }
@@ -19,9 +20,13 @@ export function getEditorShortcutAction(
     tagName === "SELECT";
 
   if (isTextEntry) return null;
-  if ((input.ctrlKey || input.metaKey) && input.key.toLowerCase() === "o") {
-    return "open";
-  }
+
+  const modifier = input.ctrlKey || input.metaKey;
+  const key = input.key.toLowerCase();
+
+  if (modifier && key === "o") return "open";
+  if (modifier && key === "z") return input.shiftKey ? "redo" : "undo";
+  if (modifier && key === "y") return "redo";
   if (input.key === "Escape") return "deselect";
   return null;
 }
