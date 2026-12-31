@@ -64,7 +64,6 @@ capture_window() {
   local filename="$3"
   local geometry actual_width actual_height
 
-  xdotool windowactivate --sync "$window_id"
   xdotool windowmove "$window_id" 0 0
   xdotool windowsize "$window_id" "$width" "$height"
   sleep 3
@@ -93,7 +92,6 @@ capture_window 1440 900 editor-1440x900.png
 capture_window 900 600 editor-900x600.png
 
 # Exercise the same keyboard shortcut and native file picker a user uses.
-xdotool windowactivate --sync "$window_id"
 xdotool key --clearmodifiers ctrl+o
 sleep 2
 xdotool key --clearmodifiers ctrl+l
