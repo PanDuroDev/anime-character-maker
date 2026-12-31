@@ -3,6 +3,7 @@ set -euo pipefail
 
 app="src-tauri/target/debug/anime-character-maker"
 output_dir="artifacts/editor-screenshots"
+fixture="artifacts/vrm-smoke-fixture/AdultRig-230-bones.vrm"
 log_file="$output_dir/application.log"
 
 mkdir -p "$output_dir"
@@ -11,6 +12,13 @@ if [[ ! -x "$app" ]]; then
   echo "Tauri executable was not found at $app" >&2
   exit 1
 fi
+if [[ ! -s "$fixture" ]]; then
+  echo "The generated 230-joint VRM fixture was not found at $fixture" >&2
+  exit 1
+fi
+
+fixture="$(realpath "$fixture")"
+cp "$fixture" "$output_dir/AdultRig-230-bones.vrm"
 
 export GDK_BACKEND=x11
 export LIBGL_ALWAYS_SOFTWARE=1
@@ -56,6 +64,7 @@ capture_window() {
   local filename="$3"
   local geometry actual_width actual_height
 
+  xdotool windowactivate --sync "$window_id"
   xdotool windowmove "$window_id" 0 0
   xdotool windowsize "$window_id" "$width" "$height"
   sleep 3
@@ -82,3 +91,36 @@ capture_window() {
 
 capture_window 1440 900 editor-1440x900.png
 capture_window 900 600 editor-900x600.png
+
+# Exercise the same keyboard shortcut and native file picker a user uses.
+xdotool windowactivate --sync "$window_id"
+xdotool key --clearmodifiers ctrl+o
+sleep 2
+xdotool key --clearmodifiers ctrl+l
+sleep 1
+xdotool type --clearmodifiers --delay 2 "$fixture"
+xdotool key --clearmodifiers Return
+sleep 2
+
+# GTK file chooser may first navigate to the file's parent directory.
+active_window="$(xdotool getactivewindow 2>/dev/null || true)"
+if [[ "$active_window" != "$window_id" ]]; then
+  xdotool key --clearmodifiers Return
+fi
+
+for attempt in $(seq 1 30); do
+  active_window="$(xdotool getactivewindow 2>/dev/null || true)"
+  if [[ "$active_window" == "$window_id" ]]; then
+    break
+  fi
+  sleep 1
+done
+
+if [[ "$active_window" != "$window_id" ]]; then
+  echo "The VRM import dialog did not close after choosing the smoke-test fixture." >&2
+  exit 1
+fi
+
+# Allow GLTFLoader and VRMLoaderPlugin to finish, then capture the imported scene tree.
+sleep 8
+capture_window 1440 900 editor-vrm-230-bones-1440x900.png
