@@ -317,7 +317,7 @@ export function validateCharacterDocument(input: unknown): CharacterDocument {
       assert(
         Array.isArray(face.vertices) &&
           face.vertices.length === 3 &&
-          face.vertices.every((index) => Number.isInteger(index) && index >= 0 && index < item.points.length) &&
+          face.vertices.every((index) => Number.isInteger(index) && index >= 0 && index < points.length) &&
           new Set(face.vertices).size === 3,
         "mesh contains an invalid triangle.",
       );
