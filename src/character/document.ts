@@ -1,6 +1,5 @@
 import {
   CHARACTER_DOCUMENT_VERSION,
-  IDENTITY_TRANSFORM,
   type CharacterAsset,
   type CharacterDocument,
   type CharacterGroupPart,
@@ -25,7 +24,7 @@ function groupPart(
   id: string,
   name: string,
   parentId: string | null,
-  value: CharacterTransform = IDENTITY_TRANSFORM,
+  value: CharacterTransform = transform(),
 ): CharacterGroupPart {
   return { id, name, kind: "group", parentId, transform: value };
 }
@@ -295,7 +294,8 @@ export function validateCharacterDocument(input: unknown): CharacterDocument {
       item.normals.every((normal) => isFiniteTuple(normal, 3) && Math.hypot(...normal) > 1e-8),
       "mesh normals must be finite non-zero 3D vectors.",
     );
-    assert(Array.isArray(item.edges), "mesh edges must be an array.");
+    assert(Array.isArray(item.edges) && item.edges.length > 0, "mesh edges must not be empty.");
+    const edgeKeys = new Set<string>();
     for (const edge of item.edges) {
       assert(
         Array.isArray(edge) &&
@@ -304,6 +304,11 @@ export function validateCharacterDocument(input: unknown): CharacterDocument {
           edge[0] !== edge[1],
         "mesh contains an invalid edge.",
       );
+      const first = Math.min(edge[0] as number, edge[1] as number);
+      const second = Math.max(edge[0] as number, edge[1] as number);
+      const edgeKey = first + ":" + second;
+      assert(!edgeKeys.has(edgeKey), "mesh contains a duplicate edge.");
+      edgeKeys.add(edgeKey);
     }
     assert(Array.isArray(item.faces) && item.faces.length > 0, "mesh faces must not be empty.");
     for (const face of item.faces) {
@@ -316,6 +321,23 @@ export function validateCharacterDocument(input: unknown): CharacterDocument {
         "mesh contains an invalid triangle.",
       );
       assert(typeof face.materialId === "string" && materialIds.has(face.materialId), "mesh face has a missing material reference.");
+      const [a, b, c] = face.vertices as number[];
+      for (const [firstIndex, secondIndex] of [[a, b], [b, c], [c, a]]) {
+        const first = Math.min(firstIndex, secondIndex);
+        const second = Math.max(firstIndex, secondIndex);
+        assert(edgeKeys.has(first + ":" + second), "mesh face references a missing edge.");
+      }
+
+      const points = item.points as Vector3Tuple[];
+      const origin = points[a]!;
+      const firstVector = points[b]!.map((component, axis) => component - origin[axis]!) as Vector3Tuple;
+      const secondVector = points[c]!.map((component, axis) => component - origin[axis]!) as Vector3Tuple;
+      const cross = [
+        firstVector[1] * secondVector[2] - firstVector[2] * secondVector[1],
+        firstVector[2] * secondVector[0] - firstVector[0] * secondVector[2],
+        firstVector[0] * secondVector[1] - firstVector[1] * secondVector[0],
+      ];
+      assert(Math.hypot(...cross) > 1e-10, "mesh contains a degenerate triangle.");
     }
   }
 
@@ -384,6 +406,8 @@ export function cloneCharacterDocument(document: CharacterDocument): CharacterDo
   return parseCharacterDocument(serializeCharacterDocument(document));
 }
 
-export function createCharacterId(kind: "character" | "part" | "asset"): string {
+export function createCharacterId(
+  kind: "character" | "part" | "mesh" | "material" | "parameter" | "asset",
+): string {
   return kind + ":" + crypto.randomUUID();
 }

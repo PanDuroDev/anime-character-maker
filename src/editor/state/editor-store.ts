@@ -78,16 +78,24 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
   undoCharacterChange: () => {
     if (!commandHistory.undo()) return;
+    const restored = get().characterDocument;
+    const restoredAsset = restored.assets.at(-1);
     set({
       historyCanUndo: commandHistory.canUndo,
       historyCanRedo: commandHistory.canRedo,
+      importStatus: restoredAsset ? "ready" : "idle",
+      importMessage: restoredAsset ? "Restored " + restoredAsset.fileName : null,
     });
   },
   redoCharacterChange: () => {
     if (!commandHistory.redo()) return;
+    const restored = get().characterDocument;
+    const restoredAsset = restored.assets.at(-1);
     set({
       historyCanUndo: commandHistory.canUndo,
       historyCanRedo: commandHistory.canRedo,
+      importStatus: restoredAsset ? "ready" : "idle",
+      importMessage: restoredAsset ? "Restored " + restoredAsset.fileName : null,
     });
   },
   setSelectedObjectId: (selectedObjectId) => set({ selectedObjectId }),

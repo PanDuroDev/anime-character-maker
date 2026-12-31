@@ -64,7 +64,7 @@ function buildLathedMesh(
 
   const faces: CharacterFace[] = [];
   const addFace = (a: number, b: number, c: number): void => {
-    faces.push({ vertices: [a, b, c], materialId });
+    faces.push({ vertices: [a, c, b], materialId });
   };
 
   if (topPoleY !== null && ringIndices.length > 0) {

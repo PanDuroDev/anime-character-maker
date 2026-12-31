@@ -31,6 +31,7 @@ import {
   createImportedCharacterDocument,
   serializeCharacterDocument,
 } from "../../character/document";
+import type { CharacterDocument } from "../../character/types";
 import { buildCharacterScene, disposeCharacterScene } from "../../character/scene";
 import { useEditorStore } from "../state/editor-store";
 
@@ -50,6 +51,7 @@ interface SceneRuntime {
   vrm: VRM | null;
   importedAssets: Map<string, ImportedAssetRuntime>;
   documentSignature: string;
+  characterDocument: CharacterDocument;
   resetCamera: () => void;
 }
 
@@ -226,6 +228,7 @@ export function EditorViewport() {
       vrm: null,
       importedAssets,
       documentSignature: serializeCharacterDocument(initialDocument),
+      characterDocument: initialDocument,
       resetCamera,
     };
     runtimeRef.current = runtime;
@@ -268,9 +271,11 @@ export function EditorViewport() {
     const signature = serializeCharacterDocument(characterDocument);
     if (signature === runtime.documentSignature) return;
 
+    const previousModel = runtime.currentModel;
     const nextModel = buildCharacterScene(
       characterDocument,
       (assetId) => runtime.importedAssets.get(assetId)?.object ?? null,
+      { root: previousModel, document: runtime.characterDocument },
     );
     const importedPart = characterDocument.parts.find(
       (part) => part.kind === "imported",
@@ -280,10 +285,10 @@ export function EditorViewport() {
         ? runtime.importedAssets.get(importedPart.assetId)?.vrm ?? null
         : null;
 
-    runtime.scene.remove(runtime.currentModel);
-    disposeCharacterScene(runtime.currentModel);
+    runtime.scene.remove(previousModel);
     runtime.scene.add(nextModel);
     runtime.currentModel = nextModel;
+    runtime.characterDocument = characterDocument;
     runtime.vrm = nextVrm;
     runtime.documentSignature = signature;
     runtime.selectionHelper.setFromObject(nextModel);
